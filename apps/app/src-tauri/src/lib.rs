@@ -101,7 +101,9 @@ pub fn run() {
             let directory = app.path().app_data_dir()?;
             adapter_policy::load(&directory.join("app-policy.json"));
             std::fs::create_dir_all(&directory)?;
-            if let Ok(shortcut) = std::fs::read_to_string(directory.join("panel-shortcut.txt")) {
+            {
+                let shortcut = std::fs::read_to_string(directory.join("panel-shortcut.txt"))
+                    .unwrap_or_else(|_| "Control+Shift+Space".into());
                 if let Err(error) =
                     desktop_controls::set_panel_shortcut(app.handle().clone(), shortcut)
                 {

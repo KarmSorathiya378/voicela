@@ -245,3 +245,44 @@ test('transcription failure returns idle and never sends a partial command', asy
   assert.deepEqual(f.transcripts, []);
   assert.equal(f.calls.filter(c => c[0] === 'run').length, 0);
 });
+
+test('switching mode keeps agent and dictation drafts and undo histories separate',async t=>{
+  const f=await fixture(t);
+  f.speech.replaceText('Open Notepad');await f.flush();
+  f.speech.setDictation(true);await f.flush();
+  assert.equal(f.speech.text,'');
+  f.speech.replaceText('First');f.speech.replaceText('Second');await f.flush();
+  f.speech.setDictation(false);await f.flush();
+  assert.equal(f.speech.text,'Open Notepad');
+  f.speech.undo();await f.flush();assert.equal(f.speech.text,'');
+  f.speech.setDictation(true);await f.flush();
+  assert.equal(f.speech.text,'Second');
+  f.speech.undo();await f.flush();assert.equal(f.speech.text,'First');
+});
+
+test('practice blocks hotkeys and restores the original text without leaking practice into undo', async t=>{
+  const f=await fixture(t,{blockShortcuts:true});
+  f.speech.setDictation(true);await f.flush();
+  f.speech.replaceText('Private draft');await f.flush();
+  f.speech.practice(true);await f.flush();
+  assert.equal(f.speech.text,'');
+  f.key('Pressed');f.key('Released');await f.flush();
+  assert.ok(!f.calls.some(c=>c[0]==='start'));
+  f.speech.replaceText('Test');await f.flush();
+  f.speech.practice(false);await f.flush();
+  assert.equal(f.speech.text,'Private draft');
+  f.speech.undo();await f.flush();assert.equal(f.speech.text,'');
+});
+
+test('dictation release appends to the draft and never runs command-like words',async t=>{
+  const turns=[];
+  const f=await fixture(t,{onDictationReady:text=>turns.push(text)});
+  f.speech.setDictation(true);await f.flush();
+  f.speech.replaceText('Draft');await f.flush();
+  f.key('Pressed');f.start.resolve();await f.flush();
+  f.key('Released');f.finish.resolve(result());await f.flush();
+  assert.equal(f.speech.text,'Draft Open Notepad.');
+  assert.deepEqual(f.transcripts,[]);
+  assert.deepEqual(turns,['Open Notepad.']);
+  assert.equal(f.calls.find(c=>c[0]==='start')[2].deferInsertion,true);
+});

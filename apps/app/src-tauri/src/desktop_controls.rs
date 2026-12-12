@@ -3,8 +3,27 @@ use tauri::{Emitter, Manager};
 pub fn panel_window(app: tauri::AppHandle, action: String) -> Result<(), String> {
     let label = if action == "main" { "main" } else { "panel" };
     if let Some(w) = app.get_webview_window(label) {
+        if label == "panel" && action != "hide" {
+            // The shortcut must not take focus from the active text field.
+            if let Some(monitor) = app
+                .get_webview_window("main")
+                .and_then(|main| main.current_monitor().ok().flatten())
+                .or_else(|| w.primary_monitor().ok().flatten())
+            {
+                let area = monitor.work_area();
+                let width = (420.0 * monitor.scale_factor()).round() as u32;
+                let x = area.position.x + (area.size.width.saturating_sub(width) / 2) as i32;
+                w.set_position(tauri::PhysicalPosition::new(x, area.position.y))
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        if action == "show" {
+            let _ = app.emit_to("panel", "expand-panel", ());
+        }
         if action == "hide" {
             w.hide()
+        } else if action == "peek" {
+            w.show()
         } else {
             w.show().and_then(|_| w.set_focus())
         }
@@ -60,7 +79,12 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         tauri::WebviewUrl::App("index.html?panel".into()),
     )
     .title("Voicela voice panel")
-    .inner_size(360., 300.)
+    .inner_size(420., 180.)
+    .decorations(false)
+    .transparent(true)
+    .shadow(false)
+    .focused(false)
+    .skip_taskbar(true)
     .resizable(false)
     .always_on_top(true)
     .visible(false)
@@ -130,7 +154,7 @@ pub fn set_panel_shortcut(app: tauri::AppHandle, value: String) -> Result<(), St
 }
 #[tauri::command]
 pub fn panel_voice(app: tauri::AppHandle, action: String) -> Result<(), String> {
-    if !["toggle", "pause", "dictation", "edit", "assistant"].contains(&action.as_str()) {
+    if !["toggle", "pause", "dictation", "edit", "assistant", "hold-start", "hold-stop"].contains(&action.as_str()) {
         return Err("Unsupported panel action".into());
     }
     app.emit_to("main", "panel-action", action)

@@ -12,6 +12,7 @@ export interface SpeechPanelProps {
   onPhaseChange?: (phase: SpeechPhase) => void;
   /** Shell sets this during engine execution or approval. Typing and copying remain available. */
   disabled?: boolean;
+  blockShortcuts?: boolean;
   language?: string;
   /** Synchronous pure formatting hook for decoded native speech; no analytics. */
   formatTranscript?: (transcript: string) => string;

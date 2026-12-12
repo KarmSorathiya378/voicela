@@ -1,4 +1,4 @@
-import './panels.css';
+
 import { useState } from 'react';
 import { GoogleAdapter, type GoogleAction, type GoogleMode } from './index';
 export function GooglePanel() {

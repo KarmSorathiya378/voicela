@@ -1,4 +1,4 @@
-import '../integrations/panels.css';
+
 import { useEffect, useRef, useState } from 'react';
 import { WorkflowRunner, schedulingEnabled, type Routine, type RunRecord } from './index';
 import { GoogleAdapter, type GoogleAction, type GoogleMode, type GooglePreview, type GoogleResult } from '../integrations';

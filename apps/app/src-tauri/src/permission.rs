@@ -123,7 +123,11 @@ pub fn enforce_retention() -> Result<(), String> {
     c.execute_batch("PRAGMA secure_delete=ON;")
         .map_err(|e| e.to_string())?;
     c.execute(
-        "DELETE FROM activity_log WHERE ?1=0 OR julianday(timestamp)<julianday('now')-?1",
+        // An approved note is the user's saved document. Its execution row
+        // contains the only copy. Explicit history deletion still removes it.
+        r#"DELETE FROM activity_log
+           WHERE NOT (tool = '"create_note"' AND status = '"executed"')
+             AND (?1=0 OR julianday(timestamp)<julianday('now')-?1)"#,
         [days],
     )
     .map_err(|e| e.to_string())?;

@@ -47,6 +47,15 @@ fn privacy_retention_applies_at_startup_writes_and_reads() {
     settings.retention_days = 0;
     permission::set_privacy_settings(settings).unwrap();
     assert!(log.recent(50).unwrap().is_empty());
+    log.append(ToolName::CreateNote, "Unapproved", ActivityStatus::AwaitingApproval)
+        .unwrap();
+    log.append(ToolName::CreateNote, "Saved", ActivityStatus::Executed)
+        .unwrap();
+    let entries = log.recent(50).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].intent, "Saved");
+    log.clear().unwrap();
+    assert!(log.recent(50).unwrap().is_empty());
     drop(connection);
     drop(log);
     std::fs::remove_dir_all(directory).unwrap();

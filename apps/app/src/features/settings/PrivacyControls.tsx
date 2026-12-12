@@ -1,27 +1,223 @@
-import { useEffect, useRef, useState } from 'react';
-import { invoke, isTauri } from '@tauri-apps/api/core';
-import './privacy.css';
-type Settings = { onboarding_complete: boolean; language: string; tools: Record<string, boolean>; integrations: Record<string, boolean>; retention_days: number; diagnostics: boolean };
-const tools = {open_app:'Open applications',find_file:'Find files',create_note:'Create notes',calendar_event:'Calendar events',draft_message:'Draft messages',browser_search:'Browser search',control_app:'Control applications'};
-export function PrivacyControls() {
- const [settings,setSettings]=useState<Settings>(); const [status,setStatus]=useState(''); const [step,setStep]=useState(0); const [show,setShow]=useState(true); const [recording,setRecording]=useState(false); const [checked,setChecked]=useState(false); const [practice,setPractice]=useState(''); const [busy,setBusy]=useState(false); const active=useRef(false); const starting=useRef(false); const released=useRef(false); const checkTimer=useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
- const native=isTauri();
- useEffect(()=>{if(native)void invoke<Settings>('get_privacy_settings').then(value=>{setSettings(value);setShow(!value.onboarding_complete);}).catch(e=>setStatus(String(e)));return()=>{clearTimeout(checkTimer.current);if(active.current)void invoke('stop_speech',{cancel:true}).catch(()=>{});}},[native]);
- async function save(next:Settings) {setBusy(true);try{await invoke('set_privacy_settings',{settings:next});setSettings(next);setStatus('Privacy preferences saved.');return true;}catch(e){setStatus(String(e));return false;}finally{setBusy(false);}}
- async function start() { if(active.current||starting.current)return;starting.current=true;released.current=false;setBusy(true);try{await invoke('start_speech',{dictation:true,options:{language:settings?.language??'en',deferInsertion:true}});active.current=true;if(released.current){await invoke('stop_speech',{cancel:true});active.current=false;return;}setRecording(true);setStatus('Microphone active. Release to stop.');}catch(e){setStatus(String(e));}finally{starting.current=false;setBusy(false);}}
- async function stop(check=false) {released.current=true;if(!active.current)return;active.current=false;setRecording(false);setBusy(true);try{const level=check?await invoke<number>('speech_level'):0;const result=await invoke<{text:string;needs_review:boolean}>('stop_speech',{cancel:check});if(check){setChecked(level>0.001);setStatus(level>0.001?'Input detected. Microphone released.':'No signal detected. Check your microphone and try again.');}else{setPractice(result.text);setStatus(result.text?'Dictation captured for review only.':'No dictation detected. Try again.');}}catch(e){setStatus(String(e));}finally{setBusy(false);}}
- async function emergency() {released.current=true;clearTimeout(checkTimer.current);active.current=false;setRecording(false);window.dispatchEvent(new Event('voicela:emergency-stop'));const results=await Promise.allSettled([invoke('stop_listening'),invoke('stop_speech',{cancel:true})]);setStatus(results.every(r=>r.status==='rejected')?'Could not confirm microphone stop. Retry or close the app.':'Microphone stop requested; task cancellation requested.');}
- async function action(command:string) {setBusy(true);try{const result=await invoke(command);setStatus(command==='export_private_history'?`Export saved to ${result}. Exports contain private history; delete exported files separately.`:'History deleted immediately. Previously exported files remain.');window.dispatchEvent(new Event('voicela:history-changed'));}catch(e){setStatus(String(e));}finally{setBusy(false);}}
- return <section className="privacy-controls" aria-label="Setup and privacy">
- <button className="privacy-stop" onClick={()=>void emergency()}>Stop microphone & cancel task</button>
- {!settings?<p role="status">{status||'Loading privacy preferences…'}</p>:<>
- {show?<section aria-label="Guided setup"><h3>Set up your voice</h3><p>Step {step+1} of 3. Practice stays here and never runs a command.</p>
- {step===0?<><label>Recognition language<select value={settings.language} disabled={busy||recording} onChange={e=>void save({...settings,language:e.target.value})}><option value="en">English</option><option value="auto">Auto / mixed</option><option value="hi">Hindi</option><option value="gu">Gujarati</option></select></label><p>Desktop recognition uses local Whisper. Only English has been tested.</p><button disabled={busy} onClick={()=>setStep(1)}>Language looks right</button></>:step===1?<><p>Start the check, speak, then check the signal. No transcript is kept.</p><button disabled={busy} onClick={()=>void (recording?stop(true):start())}>{recording?'Check signal & stop microphone':'Start microphone check'}</button><button disabled={!checked||busy||recording} onClick={()=>setStep(2)}>Continue to practice</button></>:<><p>Hold the button (or focus it and hold Space) and say “My first voice note.” Release to transcribe. Review your words below.</p><button disabled={busy&&!recording} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);void start();}} onPointerUp={()=>void stop()} onPointerCancel={()=>void emergency()} onKeyDown={e=>{if(e.code==='Space'&&!e.repeat){e.preventDefault();void start();}}} onKeyUp={e=>{if(e.code==='Space'){e.preventDefault();void stop();}}}>{recording?'Release to finish':'Hold to dictate practice'}</button><p aria-live="polite">{practice}</p><button disabled={!practice.trim()||recording||busy} onClick={()=>void save({...settings,onboarding_complete:true}).then(saved=>{if(saved){setStep(0);setShow(false);setPractice('');}})}>Finish setup</button></>}
- <button disabled={recording} onClick={()=>{setShow(false);setPractice('');}}>Set up later</button></section>:<button onClick={()=>{setStep(0);setChecked(false);setPractice('');setShow(true);}}>Run guided setup again</button>}
- <fieldset disabled={busy}><legend>Tool permissions</legend><p>Off until you allow them. Enabling a tool keeps its existing approval requirements.</p>{Object.entries(tools).map(([key,label])=><label key={key}><input type="checkbox" checked={settings.tools[key]===true} onChange={e=>void save({...settings,tools:{...settings.tools,[key]:e.target.checked}})}/>{label}</label>)}</fieldset>
- <fieldset disabled={busy}><legend>Integration permissions</legend>{['google','application_access','page_context'].map(key=><label key={key}><input type="checkbox" checked={settings.integrations[key]===true} onChange={e=>void save({...settings,integrations:{...settings.integrations,[key]:e.target.checked}})}/>{({google:'Google services (cloud)',application_access:'Application access (local)',page_context:'Page context and OCR (local)'})[key]}</label>)}</fieldset>
- <fieldset disabled={busy}><legend>Processing & retention</legend><p>Desktop speech, application access, OCR and the default extractive summary run locally. Browser speech may use an online service. Google services and browser searches contact external providers. Saved history can contain requests, paths and note text.</p><label>Keep local history<select value={settings.retention_days} onChange={e=>void save({...settings,retention_days:Number(e.target.value)})}>{[0,1,7,30,90].map(days=><option key={days} value={days}>{days===0?'Do not retain':`${days} day${days===1?'':'s'}`}</option>)}</select></label><button onClick={()=>void action('export_private_history')}>Export history to a local JSON file</button><button onClick={()=>void action('delete_private_history')}>Delete history now</button><p>Deletion includes saved notes. Exported files must be deleted separately.</p><label><input type="checkbox" checked={settings.diagnostics} onChange={e=>void save({...settings,diagnostics:e.target.checked})}/>Allow local numeric diagnostics</label><p>Optional diagnostics accept counts and latency only. Emails, paths, file contents, transcripts and arbitrary error text are excluded. Nothing is uploaded.</p></fieldset>
- </>}
- <p role="status">{status}</p></section>;
+import { useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import {
+  AppWindow,
+  CalendarDays,
+  Check,
+  FileSearch,
+  Globe,
+  Mail,
+  Monitor,
+  MousePointer2,
+  NotebookPen,
+  ScanText,
+  Send,
+  type LucideIcon,
+} from "lucide-react";
+export type Settings = {
+  onboarding_complete: boolean;
+  language: string;
+  tools: Record<string, boolean>;
+  integrations: Record<string, boolean>;
+  retention_days: number;
+  diagnostics: boolean;
+};
+const defaults: Settings = {
+  onboarding_complete: false,
+  language: "en",
+  tools: {},
+  integrations: {},
+  retention_days: 0,
+  diagnostics: false,
+};
+export function saved(key: string, fallback = "") {
+  try {
+    return localStorage.getItem("voicela." + key) ?? fallback;
+  } catch {
+    return fallback;
+  }
 }
-
+export function store(key: string, value: string) {
+  try {
+    localStorage.setItem("voicela." + key, value);
+  } catch {
+    /* Session-only preferences */
+  }
+}
+export function usePrivacy() {
+  const native = isTauri();
+  const [value, setValue] = useState<Settings>(() => {
+    try {
+      return native ? defaults : (JSON.parse(saved("previewSettings")) ?? defaults);
+    } catch {
+      return defaults;
+    }
+  });
+  const [ready, setReady] = useState(!native);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function load() {
+    try {
+      const next = await invoke<Settings>("get_privacy_settings");
+      setValue(next);
+      setReady(true);
+      setError("");
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+  useEffect(() => {
+    if (native) void load();
+  }, [native]);
+  async function save(next: Settings) {
+    if (!ready || busy) return false;
+    setBusy(true);
+    setError("");
+    try {
+      if (native) await invoke("set_privacy_settings", { settings: next });
+      else store("previewSettings", JSON.stringify(next));
+      setValue(next);
+      return true;
+    } catch (e) {
+      setError(String(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { value, save, ready, busy, error, load };
+}
+export type Privacy = ReturnType<typeof usePrivacy>;
+export const languages = { en: "English", auto: "Auto-detect", hi: "Hindi", gu: "Gujarati" };
+const options: Record<string, [string, string, LucideIcon, string]> = {
+  open_app: ["Windows apps", "Open installed applications", AppWindow, "#1685f8"],
+  find_file: ["File search", "Find files by name", FileSearch, "#da9420"],
+  create_note: ["Notes", "Save local notes after review", NotebookPen, "#eea814"],
+  browser_search: ["Web search", "Search in your browser", Globe, "#0088dc"],
+  control_app: ["App controls", "Inspect and control windows", MousePointer2, "#806de7"],
+  calendar_event: ["Calendar", "Preview events only", CalendarDays, "#f65160"],
+  draft_message: ["Messages", "Preview messages only", Send, "#19b486"],
+};
+const integrations: typeof options = {
+  google: ["Google Workspace", "Gmail and Calendar access", Mail, "#e6533f"],
+  application_access: ["Application access", "Read and edit selected text", Monitor, "#5083e8"],
+  page_context: ["Screen context", "Local screen capture and OCR", ScanText, "#69788c"],
+};
+export function Permissions({
+  value,
+  change,
+  busy,
+  short = false,
+}: {
+  value: Settings;
+  change: (next: Settings) => void;
+  busy: boolean;
+  short?: boolean;
+}) {
+  return (
+    <>
+      {(["tools", "integrations"] as const).map((group) =>
+        short && group === "integrations" ? null : (
+          <div key={group}>
+            {!short && <h2>{group === "tools" ? "Agent tools" : "Integrations"}</h2>}
+            <div className="app-list">
+              {Object.entries(group === "tools" ? options : integrations)
+                .slice(0, short ? 3 : undefined)
+                .map(([key, [title, help, Icon, color]]) => (
+                  <label key={key}>
+                    <b style={{ backgroundColor: color }}>
+                      <Icon />
+                    </b>
+                    <span>
+                      <strong>{title}</strong>
+                      <small>{help}</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label={title}
+                      checked={!!value[group][key]}
+                      disabled={busy}
+                      onChange={(e) =>
+                        change({ ...value, [group]: { ...value[group], [key]: e.target.checked } })
+                      }
+                    />
+                  </label>
+                ))}
+            </div>
+          </div>
+        ),
+      )}
+    </>
+  );
+}
+export function PrivacyControls({ privacy, blocked }: { privacy: Privacy; blocked: boolean }) {
+  const { value, save, busy } = privacy;
+  const [status, setStatus] = useState("");
+  async function history(clear: boolean) {
+    if (clear && !window.confirm("Delete all local activity and saved notes? This cannot be undone.")) return;
+    try {
+      const result = await invoke(clear ? "clear_activity_log" : "export_private_history");
+      setStatus(clear ? "Activity and notes deleted." : "Export saved to " + result);
+      window.dispatchEvent(new Event("voicela:history-changed"));
+    } catch (e) {
+      setStatus(String(e));
+    }
+  }
+  return (
+    <div className="form">
+      <h2>History & privacy</h2>
+      <fieldset disabled={busy}>
+        <label>
+          Keep activity for
+          <select
+            value={value.retention_days}
+            onChange={(e) => {
+              const days = Number(e.target.value);
+              if (
+                days < value.retention_days &&
+                !window.confirm("Older activity will be deleted immediately. Continue?")
+              )
+                return;
+              void save({ ...value, retention_days: days });
+            }}
+          >
+            {[0, 1, 7, 30, 90].map((days) => (
+              <option key={days} value={days}>
+                {!days ? "Do not retain" : days + " day" + (days === 1 ? "" : "s")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p>
+          Activity includes requests and file paths. Notes you explicitly save stay on this device until you
+          delete them. Exports also include your notes.
+        </p>
+        <button disabled={!isTauri()} onClick={() => void history(false)}>
+          Export history
+        </button>
+        <button className="danger" disabled={!isTauri() || blocked} onClick={() => void history(true)}>
+          Delete activity and notes
+        </button>
+        <p role="status">{status}</p>
+      </fieldset>
+      <label>
+        Local diagnostics
+        <input
+          type="checkbox"
+          role="switch"
+          checked={value.diagnostics}
+          disabled={busy}
+          onChange={(e) => void save({ ...value, diagnostics: e.target.checked })}
+        />
+      </label>
+      <p>
+        Only counts and timing data. Speech runs locally on Windows. Web searches and Google actions contact
+        external services.
+      </p>
+      <p>
+        <Check /> Manage app permissions in Apps.
+      </p>
+    </div>
+  );
+}

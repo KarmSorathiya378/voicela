@@ -3,5 +3,5 @@
   "identifier": "floating-panel",
   "description": "Floating panel core events; microphone and shortcut ownership stays in main",
   "windows": ["panel"],
-  "permissions": ["core:default"]
+  "permissions": ["core:default", "core:window:allow-set-size"]
 }

@@ -30,25 +30,26 @@ Build the frontend before invoking plain `cargo build`. `pnpm tauri build` also 
 
 Run the native app with `pnpm tauri dev` from the repository root. The website and browser preview cannot launch Windows apps or insert text into other apps.
 
-1. Select your microphone and English, then click **Start listening** once.
-2. Speak naturally and pause for about a second between commands. Voicela splits utterances and transcribes them automatically while keeping the microphone open. There is no Stop and run step.
-3. Say **pause listening** or use **Pause listening** to switch recording off. Ctrl+Space toggles the session, without holding the keys. Say **approve** or **cancel plan** to resolve a pending action by voice.
+1. Complete or skip setup. In Apps, allow the specific tools and integrations you need. They start disabled.
+2. Choose Dictation for writing or Agent for commands. Hold **Ctrl+Space** to speak and release to finish. Spoken commands run on release subject to permissions and approval. Typed commands wait for **Run plan**.
+3. Open the voice panel from the sidebar or with **Ctrl+Shift+Space**. Use the microphone button for continuous listening. Say **pause listening**, or use the pause control to end continuous capture. Use **Stop & cancel** to discard outstanding work. An external action already in flight may still finish.
+4. Change appearance, keyboard shortcut, input, application access or local retention in Settings. Approved notes stay on this device until explicitly deleted. Other activity defaults to zero retention.
 
-The microphone remains active during decoding and command execution. A bounded processing queue handles completed turns. If the decoder cannot keep up, the session pauses with an explicit error instead of silently discarding speech or buffering indefinitely. Each long speech turn is split into bounded chunks; this is local turn-based transcription, not word-by-word live decoding. Only supported commands are executed; arbitrary conversational reasoning is not implemented.
+In continuous mode the microphone remains active during decoding and command execution. A bounded processing queue handles completed turns. If the decoder cannot keep up, the session pauses with an explicit error instead of silently discarding speech or buffering indefinitely. Each long speech turn is split into bounded chunks; this is local turn-based transcription, not word-by-word live decoding. Only supported commands are executed; arbitrary conversational reasoning is not implemented.
 
 Try `Open Notepad`, `Open Calculator`, `Open Google Chrome` (use its exact Start menu name), `Search the web for train times`, `Find my invoice`, or `Create a note titled Shopping saying buy milk`. Each spoken command replaces the previous command transcript; it is not appended to old instructions.
 
-For dictation into another application, select **Dictate into the focused app**, focus its text field, start listening and speak with a short pause between sentences. Keep the same window focused. Voicela inserts Unicode text without pressing Enter. A copy remains in the transcript editor. If focus changes or Windows blocks insertion, it reports the problem and retains your transcript. Elevated applications may block insertion.
+Dictation keeps an editable draft and formatted preview. Focus an external text field and press **Ctrl+Shift+E** to capture it. Return to Dictation, review the target and insert, or copy the formatted text manually. Edit uses the same captured selection. Protected or unsupported fields can reject the operation.
 
-Version 0.1.3 uses SAPI dictation with a local Whisper small model. The first development run downloads the pinned whisper.cpp 1.8.4 CPU runtime and quantized multilingual model (about 190 MB), verifies SHA-256 hashes, and includes them in the installer. `pnpm speech:setup` prepares these assets separately. Subsequent transcription needs no network or API key. App lookup remains native Windows AppsFolder lookup; neither feature uses PowerShell. Browser preview uses its browser speech service separately.
+Voicela uses a local Whisper small model. The first development run downloads the pinned whisper.cpp 1.8.4 CPU runtime and quantized multilingual model (about 190 MB), verifies SHA-256 hashes, and includes them in the installer. `pnpm speech:setup` prepares these assets separately. Subsequent transcription needs no network or API key. App lookup remains native Windows AppsFolder lookup; neither feature uses PowerShell. Browser preview uses its browser speech service separately.
 
 The selected microphone records 16 kHz mono audio. Silent and short recordings are rejected. Low decoder scores retain the transcript for review instead of automatically executing or inserting it. This heuristic does not guarantee every confident transcript is correct. Temporary audio and decoder output are deleted after transcription, including normal error paths; a crash can leave files in the app cache. No audio is uploaded.
 
-App launch, web search, local note storage, and filename search are implemented. Filename search covers accessible fixed/removable local drives, prioritizes personal folders, skips links/junctions, and uses an 8-level, 50,000-entry, 100-result, 5-second scan budget. It reports incomplete scans and unavailable folders. Network drives and file contents are not searched. App/browser launch acceptance does not verify application readiness. Calendar and message integrations remain simulations.
+App launch, web search, local note storage, and filename search are implemented. Filename search covers accessible fixed/removable local drives, prioritizes personal folders, skips links/junctions, and uses an 8-level, 50,000-entry, 100-result, 5-second scan budget. It reports incomplete scans and unavailable folders. Network drives and file contents are not searched. App/browser launch acceptance does not verify application readiness. Agent calendar and message requests remain previews. Gmail and Calendar workflows in Apps use separate account setup and approval.
 
 ## PC access and app control
 
-Voicela uses your current Windows account's access. It does not change Windows security settings or obtain administrator rights. Focus the app you want to control, then use Ctrl+Space in Run voice commands mode:
+Voicela uses your current Windows account's access. It does not change Windows security settings or obtain administrator rights. Focus the app you want to control, then use Ctrl+Space in Agent mode:
 
 - `Inspect current app`: list visible accessibility labels (password controls excluded).
 - `Click Save`: invoke an exact, unique visible control.

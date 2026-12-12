@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import type { TextAdapter } from '../dictation/adapter';
 import { EditingSession, textDiff, type EditInstruction, type EditProvider } from './session';
 import { localEditProvider } from './provider';
-import './editing.css';
+
 export function EditingPanel({ adapter, provider = localEditProvider }: { adapter: TextAdapter; provider?: EditProvider }) {
   const session = useRef<EditingSession | null>(null);
   const dependencies = useRef({ adapter, provider });
