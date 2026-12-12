@@ -15,8 +15,10 @@
         "title": "Voicela Desktop",
         "width": 1000,
         "height": 710,
+        "center": true,
+        "preventOverflow": { "width": 32, "height": 36 },
         "minWidth": 360,
-        "minHeight": 600
+        "minHeight": 480
       }
     ],
     "security": {

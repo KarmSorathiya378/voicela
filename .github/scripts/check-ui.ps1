@@ -47,10 +47,18 @@ function Press-Button([string]$name) {
 }
 function Enter-Request([string]$request) {
   $item = Find-Item 'Panel request' -Interactive
-  $item.SetFocus()
-  Start-Sleep -Milliseconds 250
+  # The form remounts after approval or cancellation. Wait for WebView2 to
+  # transfer keyboard focus before sending any keys to the active application.
+  for ($i = 0; $i -lt 10; $i++) {
+    $item.SetFocus()
+    Start-Sleep -Milliseconds 200
+    if ($item.Current.HasKeyboardFocus) { break }
+  }
+  if (!$item.Current.HasKeyboardFocus) { throw 'Panel request did not receive keyboard focus.' }
   [System.Windows.Forms.SendKeys]::SendWait($request)
   Start-Sleep -Milliseconds 300
+  $value = $item.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+  if ($value.Current.Value -cne $request) { throw 'The text in the request box did not match the typed command.' }
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Start-Sleep -Milliseconds 600
 }
@@ -72,6 +80,13 @@ try {
   [void](Find-Item 'Try your voice')
   Press-Button 'Finish setup'
   Save-View 'dashboard'
+  $desktop = [System.Windows.Forms.Screen]::FromHandle($process.MainWindowHandle).WorkingArea
+  $bounds = $main.Current.BoundingRectangle
+  Write-Host "Desktop work area $desktop, dashboard bounds $bounds"
+  if ($bounds.Left -lt $desktop.Left -or $bounds.Right -gt $desktop.Right -or
+      $bounds.Top -lt $desktop.Top -or $bounds.Bottom -gt $desktop.Bottom) {
+    throw 'The dashboard extends outside the usable desktop area.'
+  }
   Press-Button 'Open panel'
   Start-Sleep -Seconds 1
   $condition = $prop::new($root::ProcessIdProperty,$AppProcess)
