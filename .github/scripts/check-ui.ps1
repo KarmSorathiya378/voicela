@@ -98,8 +98,11 @@ try {
   'Packing list' | Set-Content (Join-Path $directory 'voicela-checklist.txt') -Encoding ASCII -NoNewline
   Enter-Request 'Find voicela-checklist.txt'
   Press-Button 'Run plan'
-  [void](Find-Item 'voicela-checklist.txt')
-  [void](Find-Item '12 B')
+  [void](Find-Item 'Matching files')
+  # Chromium exposes the row as one accessible button with name, size and date.
+  $rows = $window.FindAll($scope::Descendants,$prop::new($root::ControlTypeProperty,[System.Windows.Automation.ControlType]::Button))
+  $match = $rows | Where-Object { $_.Current.Name -match '^voicela-checklist[.]txt 12 B .+' }
+  if (!$match) { throw 'File name, size or modification date missing from the result row.' }
   Save-View 'files'
   Press-Button 'Hide voice panel'
   $window = $main
