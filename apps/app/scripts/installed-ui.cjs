@@ -12,11 +12,11 @@ async function check() {
   await fs.mkdir(directory, { recursive: true });
   const errors = [];
   let browser;
-  for (let attempt = 0; attempt < 40 && !browser; attempt++) {
+  for (let attempt = 0; attempt < 60 && !browser; attempt++) {
     try {
       browser = await chromium.connectOverCDP("http://127.0.0.1:9321", { timeout: 3000 });
     } catch (error) {
-      if (attempt === 39) throw error;
+      if (attempt === 59) throw error;
       await delay(500);
     }
   }
