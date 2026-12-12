@@ -1,0 +1,104 @@
+# Launch from Windows PowerShell on a fresh runner, after installing Voicela.
+param([Parameter(Mandatory)][int]$AppProcess)
+$ErrorActionPreference = 'Stop'
+if ($env:RUNNER_OS -ne 'Windows' -or $env:GITHUB_ACTIONS -ne 'true') { throw 'Requires Windows CI' }
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms,System.Drawing
+$checks = Join-Path $env:RUNNER_TEMP 'ui-checks'
+[void](New-Item $checks -ItemType Directory -Force)
+$root = [System.Windows.Automation.AutomationElement]
+$scope = [System.Windows.Automation.TreeScope]
+$prop = [System.Windows.Automation.PropertyCondition]
+$process = Get-Process -Id $AppProcess
+$main = $root::FromHandle($process.MainWindowHandle)
+$window = $main
+function Save-View([string]$name) {
+  Start-Sleep -Milliseconds 550
+  $r = $window.Current.BoundingRectangle
+  $bitmap = [System.Drawing.Bitmap]::new([int]$r.Width,[int]$r.Height)
+  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+  try {
+    $graphics.CopyFromScreen([int]$r.Left,[int]$r.Top,0,0,$bitmap.Size)
+    $bitmap.Save((Join-Path $checks "$name.png"),[System.Drawing.Imaging.ImageFormat]::Png)
+  } catch { Write-Warning "Screen capture unavailable: $_" } finally { $graphics.Dispose(); $bitmap.Dispose() }
+}
+function Find-Item([string]$name) {
+  $condition = $prop::new($root::NameProperty,$name)
+  for ($i=0; $i -lt 35; $i++) {
+    $item = $window.FindFirst($scope::Descendants,$condition)
+    if ($item) { return $item }
+    Start-Sleep -Milliseconds 250
+  }
+  $available = $window.FindAll($scope::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+  Write-Host (($available | ForEach-Object { $_.Current.Name } | Where-Object { $_ }) -join ' / ')
+  throw "Voicela did not expose $name in the Windows accessibility tree."
+}
+function Press-Button([string]$name) {
+  Write-Host "Activating $name"
+  $item = Find-Item $name
+  $pattern = $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+  $pattern.Invoke()
+  Start-Sleep -Milliseconds 600
+}
+function Enter-Request([string]$request) {
+  $item = Find-Item 'Panel request'
+  $item.SetFocus()
+  [System.Windows.Forms.SendKeys]::SendWait($request)
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Start-Sleep -Milliseconds 600
+}
+try {
+  Start-Sleep -Seconds 2
+  Save-View 'setup'
+  Press-Button 'Continue'
+  Press-Button 'Continue'
+  foreach ($tool in 'File search','Notes') {
+    $item = Find-Item $tool
+    $toggle = $null
+    if ($item.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$toggle)) {
+      $toggle.Toggle()
+    } else {
+      $item.SetFocus()
+      [System.Windows.Forms.SendKeys]::SendWait(' ')
+    }
+    Start-Sleep -Milliseconds 400
+  }
+  Press-Button 'Continue'
+  Press-Button 'Finish setup'
+  Save-View 'dashboard'
+  Press-Button 'Open panel'
+  $condition = $prop::new($root::ProcessIdProperty,$AppProcess)
+  $windows = $root::RootElement.FindAll($scope::Children,$condition)
+  $window = $windows | Where-Object { $_.Current.Name -eq 'Voicela voice panel' } | Select-Object -First 1
+  if (!$window) { throw 'Panel did not open' }
+  Enter-Request 'Create note Trip: Pack my camera'
+  Press-Button 'Run plan'
+  [void](Find-Item 'Save note on this device?')
+  Save-View 'approval'
+  Press-Button 'Approve'
+  [void](Find-Item "Note saved in Voicela's local activity history.")
+  Enter-Request 'Create note Skip: Never save'
+  Press-Button 'Run plan'
+  Press-Button 'Cancel'
+  [void](Find-Item 'Remaining steps cancelled. Earlier returned results stay in the audit trail.')
+  Enter-Request 'Draft message to Maya saying I will be there at five'
+  [void](Find-Item 'Preview only')
+  Save-View 'message'
+  Press-Button 'Cancel'
+  $directory = Join-Path $env:USERPROFILE 'Documents'
+  [void](New-Item -ItemType Directory $directory -Force)
+  'Packing list' | Set-Content (Join-Path $directory 'voicela-checklist.txt') -Encoding ASCII -NoNewline
+  Enter-Request 'Find voicela-checklist.txt'
+  Press-Button 'Run plan'
+  [void](Find-Item 'voicela-checklist.txt')
+  [void](Find-Item '12 B')
+  Save-View 'files'
+  Press-Button 'Hide voice panel'
+  $window = $main
+  Press-Button 'History'
+  [void](Find-Item 'Pack my camera')
+  Save-View 'history'
+  Write-Host 'Verified setup, file search, preview, note approval, cancellation and history using Windows UI Automation.'
+} catch {
+  if ($window) { Save-View 'failure' }
+  throw
+}

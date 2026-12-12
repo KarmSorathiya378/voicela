@@ -1,0 +1,78 @@
+name: Windows installer UI
+on:
+  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - '.github/scripts/check-ui.ps1'
+      - '.github/workflows/windows-ui.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  installed:
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select the matching main installer
+        id: build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW: ${{ github.workflow }}
+        run: |
+          $run = $env:GITHUB_RUN_ID
+          # A standalone edit to this UI test can reuse the same app package.
+          if ($env:WORKFLOW -eq 'Windows installer UI') {
+            $runs = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/windows-desktop.yml/runs?branch=main&event=push&per_page=10" | ConvertFrom-Json
+            $build = $runs.workflow_runs | Where-Object { $_.status -eq 'completed' } | Select-Object -First 1
+            if (!$build) { throw 'No completed builds on main.' }
+            git diff --quiet $build.head_sha HEAD -- apps/app pnpm-lock.yaml
+            if ($LASTEXITCODE) { throw 'The app changed since this installer was built. Wait for the new package.' }
+            $run = $build.id
+          }
+          Write-Host "Using installer from run $run"
+          "run=$run" >> $env:GITHUB_OUTPUT
+      - uses: actions/download-artifact@v4
+        with:
+          name: Voicela-Windows-x64
+          path: apps/app/src-tauri/target/release/bundle/nsis
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.build.outputs.run }}
+      - name: Verify and install the package
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem apps/app/src-tauri/target/release/bundle/nsis -Filter '*-setup.exe'
+          $expected = (Get-Content "$($setup.FullName).sha256").Split(' ')[0]
+          if ((Get-FileHash $setup.FullName).Hash -ne $expected) { throw 'Installer checksum mismatch' }
+          ./apps/app/scripts/check-installer.ps1
+      - name: Exercise setup, floating panel, approvals, file search and history
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem (Join-Path $env:RUNNER_TEMP 'VoicelaCheck') -File -Filter '*.exe' | Where-Object Name -NotMatch '^uninstall'
+          $app = Start-Process -FilePath $exe.FullName -PassThru
+          try {
+            for ($i = 0; $i -lt 60; $i++) {
+              Start-Sleep -Milliseconds 500
+              $app.Refresh()
+              if ($app.HasExited) { throw "App exited with $($app.ExitCode)" }
+              if ($app.MainWindowHandle -and $app.Responding) { break }
+            }
+            ./.github/scripts/check-ui.ps1 -AppProcess $app.Id
+          } finally {
+            if (!$app.HasExited) { Stop-Process -Id $app.Id }
+          }
+      - name: Save Windows UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Voicela-Windows-UI
+          path: ${{ runner.temp }}/ui-checks/*.png
+          if-no-files-found: ignore
+          retention-days: 14
