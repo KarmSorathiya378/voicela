@@ -21,8 +21,13 @@ function Save-View([string]$name) {
     $bitmap.Save((Join-Path $checks "$name.png"),[System.Drawing.Imaging.ImageFormat]::Png)
   } catch { Write-Warning "Screen capture unavailable: $_" } finally { $graphics.Dispose(); $bitmap.Dispose() }
 }
-function Find-Item([string]$name) {
+function Find-Item([string]$name, [switch]$Interactive) {
   $condition = $prop::new($root::NameProperty,$name)
+  if ($Interactive) {
+    # A switch and its visible label can share a name.
+    $condition = [System.Windows.Automation.AndCondition]::new(
+      $condition,$prop::new($root::IsKeyboardFocusableProperty,$true))
+  }
   for ($i=0; $i -lt 35; $i++) {
     $item = $window.FindFirst($scope::Descendants,$condition)
     if ($item) { return $item }
@@ -34,14 +39,14 @@ function Find-Item([string]$name) {
 }
 function Press-Button([string]$name) {
   Write-Host "Activating $name"
-  $item = Find-Item $name
+  $item = Find-Item $name -Interactive
   $item.SetFocus()
   Start-Sleep -Milliseconds 200
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Start-Sleep -Milliseconds 600
 }
 function Enter-Request([string]$request) {
-  $item = Find-Item 'Panel request'
+  $item = Find-Item 'Panel request' -Interactive
   $item.SetFocus()
   Start-Sleep -Milliseconds 250
   [System.Windows.Forms.SendKeys]::SendWait($request)
@@ -57,14 +62,10 @@ try {
   Press-Button 'Continue'
   [void](Find-Item 'What can I help with?')
   foreach ($tool in 'File search','Notes') {
-    $item = Find-Item $tool
-    $toggle = $null
-    if ($item.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern,[ref]$toggle)) {
-      $toggle.Toggle()
-    } else {
-      $item.SetFocus()
-      [System.Windows.Forms.SendKeys]::SendWait(' ')
-    }
+    $item = Find-Item $tool -Interactive
+    $item.SetFocus()
+    Start-Sleep -Milliseconds 200
+    [System.Windows.Forms.SendKeys]::SendWait(' ')
     Start-Sleep -Milliseconds 400
   }
   Press-Button 'Continue'
@@ -76,7 +77,7 @@ try {
   $condition = $prop::new($root::ProcessIdProperty,$AppProcess)
   $windows = $root::RootElement.FindAll($scope::Children,$condition)
   Write-Host (($windows | ForEach-Object { $_.Current.Name }) -join ', ')
-  $window = $windows | Where-Object { $_.Current.Name -eq 'Voicela voice panel' } | Select-Object -First 1
+  $window = $windows | Where-Object { $_.Current.NativeWindowHandle -ne $main.Current.NativeWindowHandle -and $_.Current.BoundingRectangle.Width -ge 400 } | Select-Object -First 1
   if (!$window) { throw 'Panel did not open' }
   Enter-Request 'Create note Trip: Pack my camera'
   Press-Button 'Run plan'
