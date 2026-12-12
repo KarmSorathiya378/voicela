@@ -47,7 +47,7 @@ jobs:
           $tests = (Get-ChildItem src -Filter '*.test.mjs' -Recurse).FullName
           node --test @tests
       - name: Build Windows x64 installer with local Whisper
-        run: pnpm tauri build --bundles nsis -- --locked
+        run: pnpm exec tauri build --bundles nsis -- --locked
       - name: Install package and verify bundled runtime
         run: ./scripts/check-installer.ps1
       - name: Upload installer and SHA-256
