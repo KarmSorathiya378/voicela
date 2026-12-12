@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   AppWindow,
@@ -31,6 +31,11 @@ const kinds = {
 
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [result, setResult] = useState("");
+  useEffect(() => {
+    if (result !== "Copied") return;
+    const timer = window.setTimeout(() => setResult(""), 1600);
+    return () => window.clearTimeout(timer);
+  }, [result]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
@@ -41,8 +46,10 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   }
   return (
     <span className="copy-action">
-      <span role="status">{result}</span>
-      <button type="button" title={label} aria-label={label} onClick={copy}>
+      <span role="status" className={result === "Copied" ? "copy-confirmation" : undefined}>
+        {result}
+      </span>
+      <button type="button" title={result || label} aria-label={label} onClick={copy}>
         {result === "Copied" ? <Check /> : <Copy />}
       </button>
     </span>
@@ -262,8 +269,8 @@ export function ActionCard({
           {preview && (
             <div className="action-caption">
               {request.tool === "draft_message"
-                ? "Copy this draft to send it in your messaging app."
-                : "This preview won’t add an event to your calendar."}
+                ? "Copy the draft to send it in your app."
+                : "No event will be added."}
             </div>
           )}
           {approving && (
@@ -272,8 +279,7 @@ export function ActionCard({
                 "Approve this simulation?"
               ) : request.tool === "create_note" ? (
                 <>
-                  <strong>Save note on this device?</strong> Saved until you delete activity and notes in
-                  Settings.
+                  <strong>Save note on this device?</strong> Delete it anytime in Settings.
                 </>
               ) : (
                 "Allow this action on your computer?"

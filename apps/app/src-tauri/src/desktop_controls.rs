@@ -1,4 +1,54 @@
 use tauri::{Emitter, Manager};
+
+// Includes the two 14 px shoulders. Move and resize atomically so resizing never
+// steals focus from a document, even when the user switches monitors.
+const OPEN_WIDTH: f64 = 380.0;
+const COMPACT_WIDTH: f64 = 228.0;
+
+#[tauri::command]
+pub fn resize_panel(window: tauri::WebviewWindow, compact: bool, height: u32) -> Result<(), String> {
+    if window.label() != "panel" {
+        return Err("Only the floating panel can resize itself".into());
+    }
+    let monitor = window
+        .app_handle()
+        .get_webview_window("main")
+        .and_then(|main| main.current_monitor().ok().flatten())
+        .or_else(|| window.primary_monitor().ok().flatten())
+        .ok_or("No screen available for the voice panel")?;
+    let area = monitor.work_area();
+    let scale = monitor.scale_factor();
+    let width = if compact { COMPACT_WIDTH } else { OPEN_WIDTH };
+    let width = (width * scale).round() as u32;
+    let height = (f64::from(height.clamp(34, 540) + 2) * scale).ceil() as u32;
+    let x = area.position.x + (area.size.width.saturating_sub(width) / 2) as i32;
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+        let handle = window.hwnd().map_err(|e| e.to_string())?;
+        // SAFETY: Tauri owns this live HWND. We only change its position and size.
+        unsafe {
+            SetWindowPos(
+                handle,
+                None,
+                x,
+                area.position.y,
+                width as i32,
+                height as i32,
+                SWP_NOACTIVATE | SWP_NOZORDER,
+            )
+        }
+        .map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        window
+            .set_size(tauri::PhysicalSize::new(width, height))
+            .and_then(|_| window.set_position(tauri::PhysicalPosition::new(x, area.position.y)))
+            .map_err(|e| e.to_string())
+    }
+}
+
 #[tauri::command]
 pub fn panel_window(app: tauri::AppHandle, action: String) -> Result<(), String> {
     let label = if action == "main" { "main" } else { "panel" };
@@ -11,7 +61,9 @@ pub fn panel_window(app: tauri::AppHandle, action: String) -> Result<(), String>
                 .or_else(|| w.primary_monitor().ok().flatten())
             {
                 let area = monitor.work_area();
-                let width = (420.0 * monitor.scale_factor()).round() as u32;
+                let current = w.outer_size().map_err(|e| e.to_string())?;
+                let scale = w.scale_factor().map_err(|e| e.to_string())?;
+                let width = (f64::from(current.width) / scale * monitor.scale_factor()).round() as u32;
                 let x = area.position.x + (area.size.width.saturating_sub(width) / 2) as i32;
                 w.set_position(tauri::PhysicalPosition::new(x, area.position.y))
                     .map_err(|e| e.to_string())?;
@@ -80,18 +132,19 @@ fn panel_backdrop(panel: &tauri::WebviewWindow) -> tauri::Result<()> {
     };
 
     let handle = panel.hwnd()?.0 as usize;
+    let scale = Mutex::new(panel.scale_factor()?);
     let last = Mutex::new(None);
-    let clip = move |size: tauri::PhysicalSize<u32>| {
+    let clip = move |size: tauri::PhysicalSize<u32>, scale: f64| {
         if size.width == 0 || size.height == 0 {
             return;
         }
         // SetWindowRgn can itself send window-position notifications.
-        if last.lock().unwrap().replace(size) == Some(size) {
+        if last.lock().unwrap().replace((size, scale)) == Some((size, scale)) {
             return;
         }
-        let scale = f64::from(size.width) / 420.0;
+        let width = f64::from(size.width) / scale;
         let height = f64::from(size.height) / scale - 2.0;
-        let radius = 26.0_f64.min((height - 16.0).max(0.0));
+        let radius = 21.0_f64.min((height - 14.0).max(0.0));
         let mut points = Vec::with_capacity(52);
         let mut arc = |x: f64, y: f64, r: f64, start: f64, direction: f64| {
             for i in 0..=12 {
@@ -102,10 +155,10 @@ fn panel_backdrop(panel: &tauri::WebviewWindow) -> tauri::Result<()> {
                 });
             }
         };
-        arc(420.0, 16.0, 16.0, -1.0, -1.0);
-        arc(404.0 - radius, height - radius, radius, 0.0, 1.0);
-        arc(16.0 + radius, height - radius, radius, 1.0, 1.0);
-        arc(0.0, 16.0, 16.0, 0.0, -1.0);
+        arc(width, 14.0, 14.0, -1.0, -1.0);
+        arc(width - 14.0 - radius, height - radius, radius, 0.0, 1.0);
+        arc(14.0 + radius, height - radius, radius, 1.0, 1.0);
+        arc(0.0, 14.0, 14.0, 0.0, -1.0);
         // SAFETY: the window owns this callback and the region after a successful
         // assignment. On failure we retain ownership and release the GDI object.
         unsafe {
@@ -115,11 +168,21 @@ fn panel_backdrop(panel: &tauri::WebviewWindow) -> tauri::Result<()> {
             }
         }
     };
-    clip(panel.inner_size()?);
-    panel.on_window_event(move |event| {
-        if let tauri::WindowEvent::Resized(size) = event {
-            clip(*size);
+    clip(panel.inner_size()?, panel.scale_factor()?);
+    panel.on_window_event(move |event| match event {
+        tauri::WindowEvent::Resized(size) => {
+            let current = *scale.lock().unwrap();
+            clip(*size, current);
         }
+        tauri::WindowEvent::ScaleFactorChanged {
+            scale_factor,
+            new_inner_size,
+            ..
+        } => {
+            *scale.lock().unwrap() = *scale_factor;
+            clip(*new_inner_size, *scale_factor);
+        }
+        _ => {}
     });
     // The panel also has a high-contrast CSS fallback for reduced transparency.
     panel.set_effects(
@@ -141,7 +204,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
         tauri::WebviewUrl::App("index.html?panel".into()),
     )
     .title("Voicela voice panel")
-    .inner_size(420., 180.)
+    .inner_size(COMPACT_WIDTH, 36.)
     .decorations(false)
     .transparent(true)
     .shadow(false)

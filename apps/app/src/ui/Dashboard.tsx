@@ -131,7 +131,10 @@ export function Dashboard({
   const [edge, setEdge] = useState([true, false]);
   const scroll = (dir: number) => {
     const el = rail.current!;
-    el.scrollBy({ left: dir * (el.children[0].clientWidth + 16), behavior: "smooth" });
+    el.scrollBy({
+      left: dir * (el.children[0].clientWidth + 16),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   };
   const item = guide === null ? null : guides[guide];
   return (

@@ -47,7 +47,7 @@ button {
     opacity 0.2s;
 }
 button:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 button:disabled {
   opacity: 0.42;
@@ -154,12 +154,12 @@ h2 {
   --side: #434f59;
   --select: #ffffff5c;
   --pill: #e9ecf0;
-  --pad: clamp(30px, 4.55vw, 68px);
+  --pad: clamp(28px, 4vw, 62px);
   background: var(--aqua);
   color: var(--ink);
   height: 100dvh;
   display: grid;
-  grid-template-columns: clamp(200px, 20.4vw, 257px) minmax(0, 1fr);
+  grid-template-columns: clamp(190px, 19.5vw, 242px) minmax(0, 1fr);
   padding: 7px 7px 7px 0;
   overflow: hidden;
   color-scheme: light;
@@ -212,18 +212,18 @@ h2 {
 }
 .sidebar {
   min-height: 0;
-  padding: clamp(25px, 5vh, 48px) 15px 12px;
+  padding: clamp(23px, 4.5vh, 40px) 13px 11px;
   overflow: auto;
 }
 .brand {
   align-self: flex-start;
   margin-left: 13px;
-  margin-bottom: clamp(24px, 4.4vh, 48px);
+  margin-bottom: clamp(21px, 3.6vh, 36px);
 }
 .logo {
   display: inline-flex;
   align-items: center;
-  font-size: 30px;
+  font-size: 27px;
   letter-spacing: -0.062em;
   font-weight: 810;
   line-height: 1;
@@ -231,24 +231,28 @@ h2 {
   gap: 5px;
 }
 .logo svg {
-  width: 32px;
-  height: 32px;
+  width: 29px;
+  height: 29px;
 }
 .sidebar nav {
-  gap: 6px;
+  gap: 4px;
 }
 .sidebar nav button,
 .side-bottom > button:not(.dismiss),
 .profile-menu button {
   justify-content: flex-start;
   text-align: left;
-  min-height: 42px;
-  padding: 9px 15px;
-  gap: 13px;
+  min-height: 38px;
+  padding: 8px 13px;
+  gap: 11px;
   color: var(--side);
   font-size: 14px;
   font-weight: 490;
   border-radius: 12px;
+}
+.sidebar nav button svg {
+  width: 18px;
+  height: 18px;
 }
 .sidebar nav button:hover,
 .profile:hover,
@@ -276,7 +280,7 @@ h2 {
   gap: 12px;
 }
 .side-bottom .glass {
-  min-height: 56px !important;
+  min-height: 49px !important;
   font-size: 13px !important;
   gap: 11px !important;
 }
@@ -356,7 +360,7 @@ h2 {
 }
 .content {
   max-width: 1010px;
-  padding: clamp(32px, 5.4vh, 56px) var(--pad) 32px;
+  padding: clamp(26px, 4.6vh, 48px) var(--pad) 24px;
   margin: auto;
 }
 .row {
@@ -473,7 +477,7 @@ h2 {
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(5px);
+    transform: translateY(3px);
   }
   to {
     opacity: 1;
@@ -487,17 +491,20 @@ h2 {
 .speech-panel,
 .lesson > div:not(.mini),
 .page-head {
-  animation: appear 0.25s ease-out;
+  animation: appear 0.19s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 .greet,
 .page-head {
-  margin-bottom: clamp(25px, 4.2vh, 38px);
+  margin-bottom: clamp(20px, 3.3vh, 32px);
+}
+.greet .orb {
+  width: 30px;
 }
 .greet h1 {
   display: flex;
   align-items: center;
-  gap: 14px;
-  font-size: clamp(20px, 2.2vw, 28px);
+  gap: 11px;
+  font-size: clamp(20px, 2.15vw, 26px);
 }
 .greet button,
 .page-head button,
@@ -527,8 +534,8 @@ h2 {
   flex-flow: column;
   align-items: stretch;
   text-align: left;
-  padding: 20px;
-  gap: 12px;
+  padding: 16px 18px;
+  gap: 9px;
 }
 .tile strong,
 .tile > span {
@@ -543,6 +550,17 @@ h2 {
   width: 15px;
   margin-left: auto;
   opacity: 0.52;
+}
+.tile strong svg:last-child,
+.example svg:last-child {
+  transition:
+    transform 0.18s ease,
+    opacity 0.18s ease;
+}
+.tile:hover strong svg:last-child,
+.example:hover svg:last-child {
+  opacity: 0.9;
+  transform: translateX(2px);
 }
 .tile > span {
   font-size: 13px;
@@ -570,14 +588,14 @@ kbd {
     0 2px 3px #2333490c;
 }
 .section-head {
-  margin: clamp(24px, 4vh, 39px) 1px 12px;
+  margin: clamp(20px, 3.3vh, 32px) 1px 10px;
 }
 .shortcuts {
   overflow: hidden;
 }
 .shortcuts > button {
   width: 100%;
-  padding: 16px 19px;
+  padding: 12px 16px;
   text-align: left;
   gap: 15px;
   position: relative;
@@ -655,7 +673,7 @@ kbd {
   isolation: isolate;
   overflow: hidden;
   flex: 0 0 45%;
-  height: clamp(211px, 27vh, 272px);
+  height: clamp(188px, 26vh, 248px);
   border-radius: 18px;
   background: var(--card);
   align-items: flex-start;
@@ -722,7 +740,7 @@ kbd {
   transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.25, 1);
 }
 .tutorial:hover .mini > * {
-  transform: translateY(-7px) scale(1.04);
+  transform: translateY(-4px) scale(1.025);
 }
 .mini-window {
   display: flex;
@@ -877,8 +895,8 @@ kbd {
 }
 .form,
 .empty {
-  padding: 24px;
-  margin: 16px 0;
+  padding: 20px;
+  margin: 13px 0;
 }
 fieldset {
   border: none;
@@ -905,8 +923,8 @@ fieldset {
   justify-content: space-between;
   font-size: 14px;
   font-weight: 520;
-  min-height: 51px;
-  padding: 10px 0;
+  min-height: 46px;
+  padding: 8px 0;
   position: relative;
 }
 .form label + label {
@@ -1037,8 +1055,8 @@ dd {
 }
 .app-list label {
   cursor: pointer;
-  gap: 12px;
-  padding: 17px 0;
+  gap: 11px;
+  padding: 13px 0;
 }
 .app-list label:before {
   left: 0 !important;
@@ -1142,7 +1160,8 @@ dd {
   color: var(--blue);
 }
 .composer {
-  padding: 16px;
+  transition: box-shadow 0.18s ease;
+  padding: 14px;
   box-shadow:
     var(--shine),
     0 0 0 1px var(--line);

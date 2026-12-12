@@ -138,6 +138,7 @@ pub fn run() {
             desktop_controls::set_panel_shortcut,
             desktop_controls::panel_voice,
             desktop_controls::panel_window,
+            desktop_controls::resize_panel,
             desktop_controls::startup_enabled,
             desktop_controls::set_startup,
             google::google_connect,

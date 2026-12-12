@@ -1,11 +1,7 @@
 name: Windows installer UI
 on:
   workflow_call:
-  push:
-    branches: [main]
-    paths:
-      - '.github/scripts/check-ui.ps1'
-      - '.github/workflows/windows-ui.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,7 +24,7 @@ jobs:
           WORKFLOW: ${{ github.workflow }}
         run: |
           $run = $env:GITHUB_RUN_ID
-          # A standalone edit to this UI test can reuse the same app package.
+          # A manual check can reuse the latest matching main package.
           if ($env:WORKFLOW -eq 'Windows installer UI') {
             $runs = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/windows-desktop.yml/runs?branch=main&event=push&per_page=10" | ConvertFrom-Json
             $build = $runs.workflow_runs | Where-Object { $_.status -eq 'completed' } | Select-Object -First 1

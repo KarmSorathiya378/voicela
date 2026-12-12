@@ -7,6 +7,8 @@ on:
       - 'apps/app/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/windows-desktop.yml'
+      - '.github/workflows/windows-ui.yml'
+      - '.github/scripts/check-ui.ps1'
 
 permissions:
   contents: read
@@ -43,6 +45,7 @@ jobs:
             apps/app/src-tauri/target/release/build
             apps/app/src-tauri/target/release/.fingerprint
           key: windows-desktop-${{ runner.arch }}-${{ hashFiles('apps/app/src-tauri/Cargo.lock') }}
+          restore-keys: windows-desktop-${{ runner.arch }}-
       - name: Test frontend and typed commands
         run: |
           $tests = (Get-ChildItem src -Filter '*.test.mjs' -Recurse).FullName

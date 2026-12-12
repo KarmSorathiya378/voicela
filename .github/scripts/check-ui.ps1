@@ -77,8 +77,24 @@ try {
   $condition = $prop::new($root::ProcessIdProperty,$AppProcess)
   $windows = $root::RootElement.FindAll($scope::Children,$condition)
   Write-Host (($windows | ForEach-Object { $_.Current.Name }) -join ', ')
-  $window = $windows | Where-Object { $_.Current.NativeWindowHandle -ne $main.Current.NativeWindowHandle -and $_.Current.BoundingRectangle.Width -ge 400 } | Select-Object -First 1
+  $window = $windows | Where-Object { $_.Current.NativeWindowHandle -ne $main.Current.NativeWindowHandle -and $_.Current.BoundingRectangle.Width -ge 340 } | Select-Object -First 1
   if (!$window) { throw 'Panel did not open' }
+  [void](Find-Item 'Panel request' -Interactive)
+  $openSize = $window.Current.BoundingRectangle
+  Save-View 'panel'
+  Press-Button 'Agent'
+  $compactSize = $window.Current.BoundingRectangle
+  if ($compactSize.Width -ge $openSize.Width -or $compactSize.Height -ge $openSize.Height) {
+    throw 'The collapsed panel did not release desktop space.'
+  }
+  Save-View 'compact'
+  Press-Button 'Agent'
+  [void](Find-Item 'Panel request' -Interactive)
+  $restored = $window.Current.BoundingRectangle
+  if ($restored.Width -ne $openSize.Width -or $restored.Left -ne $openSize.Left) {
+    throw 'The panel moved or failed to return to its original width.'
+  }
+  Write-Host "Panel shrank from $($openSize.Width)x$($openSize.Height) to $($compactSize.Width)x$($compactSize.Height) and reopened."
   Enter-Request 'Create note Trip: Pack my camera'
   Press-Button 'Run plan'
   [void](Find-Item 'Save note on this device?')

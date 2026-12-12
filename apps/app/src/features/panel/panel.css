@@ -22,17 +22,19 @@
   --red: #ff9d9d;
   pointer-events: auto;
   position: relative;
-  width: min(404px, calc(100% - 32px));
+  flex: none;
+  width: min(352px, calc(100% - 28px));
+  transition: width 175ms cubic-bezier(0.22, 0.8, 0.24, 1);
   color: var(--ink);
   background: linear-gradient(to bottom, #010102 34px, #060608f2 46%, #111217ca 78%, #1b1d24a6);
   backdrop-filter: blur(25px) saturate(1.6);
-  border-radius: 0 0 26px 26px;
+  border-radius: 0 0 21px 21px;
   box-shadow:
     inset 0 -1px 1px #fff4,
     inset 0 -8px 28px #ffffff06;
-  font-size: 13.5px;
+  font-size: 13px;
   letter-spacing: -0.012em;
-  animation: notch-in 280ms cubic-bezier(0.18, 0.83, 0.24, 1) both;
+  animation: notch-in 220ms cubic-bezier(0.18, 0.83, 0.24, 1) both;
   overflow: clip;
 }
 .panel-preview .notch {
@@ -40,6 +42,38 @@
     0 14px 36px #06142e33,
     0 4px 12px #06142e16,
     inset 0 -1px 1px #fff4;
+}
+html:has(.vp-panel),
+.vp-panel {
+  overflow: clip;
+}
+.vp-panel .notch,
+.vp-panel .notch-content {
+  width: 352px;
+}
+.notch[data-open="false"],
+.vp-panel .notch[data-open="false"] .notch-content {
+  width: 200px;
+}
+.notch[data-open="false"] .notch-header {
+  height: 34px;
+}
+.notch[data-open="false"] .notch-status {
+  min-width: 0;
+}
+.mode-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.notch[data-open="false"] .voice-levels {
+  flex: none;
+  margin-left: auto;
+  width: 24px;
+  justify-content: flex-end;
+}
+.notch[data-open="false"] .voice-levels i {
+  flex: none;
 }
 .vp-panel .notch {
   background:
@@ -51,9 +85,10 @@
 .panel-preview:before,
 .panel-preview:after {
   content: "";
-  width: 16px;
-  height: 16px;
-  background: radial-gradient(circle at 0 100%, transparent 15px, #010102 16px);
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: radial-gradient(circle at 0 100%, transparent 13px, #010102 14px);
 }
 .vp-panel:after,
 .panel-preview:after {
@@ -62,21 +97,21 @@
 @keyframes notch-in {
   from {
     opacity: 0;
-    transform: translateY(-18px);
+    transform: translateY(-8px);
   }
 }
 .notch-content {
   display: flow-root;
-  padding: 0 11px;
+  padding: 0 9px;
 }
 .notch-header {
-  height: 39px;
+  height: 36px;
   display: flex;
   align-items: center;
   gap: 5px;
 }
 .notch .orb {
-  width: 18px;
+  width: 16px;
   margin: 0 2px 0 0;
 }
 .notch[data-active="true"] .orb {
@@ -96,6 +131,18 @@
   border-radius: 50%;
   color: #e0e2e8;
   line-height: 1;
+}
+.notch-header button,
+.notch-compose button,
+.notch .card-controls button {
+  transition:
+    background-color 0.14s ease,
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.notch-header button:active:not(:disabled),
+.notch-compose button:active:not(:disabled) {
+  transform: scale(0.94);
 }
 .notch-header button:hover,
 .notch-compose button:hover {
@@ -118,7 +165,7 @@
 .notch-status svg {
   width: 11px;
   opacity: 0.75;
-  transition: transform 240ms;
+  transition: transform 180ms;
 }
 .notch[data-open="true"] .notch-status svg {
   transform: rotate(180deg);
@@ -164,28 +211,29 @@
   max-height: 435px;
 }
 .notch-body {
-  animation: panel-reveal 0.24s ease-out;
+  animation: panel-reveal 0.18s ease-out;
 }
 @keyframes panel-reveal {
   from {
     opacity: 0;
-    transform: translateY(-5px);
+    transform: translateY(-3px);
   }
 }
 .notch .bubble {
-  padding: 13px 15px;
-  line-height: 1.52;
+  padding: 9px 12px;
+  line-height: 1.46;
   background: #ffffff12;
-  border-radius: 22px;
+  border-radius: 17px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  animation: panel-reveal 0.22s ease;
+  animation: panel-reveal 0.17s ease;
 }
 .notch .action-stack {
-  margin: 10px 0 3px;
+  margin: 8px 0 9px;
+  gap: 8px;
 }
 .notch .action-card {
-  border-radius: 22px;
+  border-radius: 17px;
   border-color: #ffffff0d;
   box-shadow: 0 4px 14px #0002;
 }
@@ -206,10 +254,10 @@
   line-height: 1.5;
 }
 .notch .file-grid {
-  max-height: 220px;
+  max-height: 196px;
 }
 .notch .card-controls {
-  padding: 0 4px;
+  padding: 0 2px;
 }
 .notch .card-controls span {
   color: #eff2fa;
@@ -221,7 +269,7 @@
   background: #ffffff30;
 }
 .notch .notch-note {
-  margin: 10px 12px 13px;
+  margin: 8px 10px 10px;
   color: #ecf1fa;
   font-size: 13px;
   white-space: pre-wrap;
@@ -255,7 +303,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  margin: 10px 0 11px;
+  margin: 6px 0 9px;
   border-radius: 18px;
   background: #ffffff0f;
   box-shadow:
@@ -264,6 +312,9 @@
   transition:
     box-shadow 0.2s,
     background 0.2s;
+}
+.notch-results:empty + .notch-compose {
+  margin-top: 2px;
 }
 .notch-compose:focus-within {
   box-shadow:
@@ -275,8 +326,8 @@
   flex: 1;
   background: transparent;
   border: none;
-  height: 36px;
-  padding: 0 14px;
+  height: 34px;
+  padding: 0 13px;
   font-size: 13px;
   outline: none;
 }
@@ -312,7 +363,7 @@
 .notch .browser-notice {
   font-size: 11px;
   color: #e8e9ed;
-  margin: -1px 6px 12px;
+  margin: -1px 6px 9px;
 }
 @media (max-width: 380px) {
   .notch-hint {
