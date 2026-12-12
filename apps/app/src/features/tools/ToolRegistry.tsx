@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api, sampleRequests, type StateSnapshot, type ToolDescriptor, type ToolInput, type ToolName } from '../../api';
 import { runPlatformTool } from './adapters';
+import { ActionCard } from '../engine/ActionCards';
 import { Icon } from '../../ui/Icon';
 
 const names: Record<ToolName, string> = { control_app: 'Control app', open_app: 'Open app', find_file: 'Find file', create_note: 'Create note', calendar_event: 'Calendar event', draft_message: 'Draft message', browser_search: 'Browser search' };
@@ -62,7 +63,7 @@ export function ToolRegistry({ tools, snapshot, desktop, onRefresh, engineMounte
         </form>
       </div>
     </div>
-    {pending && (!engineMounted || pending.id === approvalId) && <section className="vs-approval" aria-labelledby="vs-approval-title"><h3 id="vs-approval-title"><Icon name="shield" /> Review pending request</h3><p>{pending.intent}</p><pre>{JSON.stringify(pending.request, null, 2)}</pre><p>{approvingNote ? "Approval saves this note on this device." : approvingReal ? "Approval runs this action on your computer." : "Approval runs a simulation."}</p><div className="vs-actions"><button className="vs-primary" disabled={busy} onClick={() => void perform(() => api.approveTool(pending.id, true), pending.request.tool, pending.request.input)}>{approvingNote ? "Approve and save note" : approvingReal ? "Approve and run" : "Approve simulation"}</button><button className="vs-secondary" disabled={busy} onClick={() => void perform(() => api.approveTool(pending.id, false), pending.request.tool, pending.request.input)}>Decline</button></div></section>}
+    {pending && (!engineMounted || pending.id === approvalId) && <section className="vs-approval" aria-labelledby="vs-approval-title"><h3 id="vs-approval-title"><Icon name="shield" /> Review pending request</h3><p>{pending.intent}</p><ActionCard step={{instruction:pending.intent, request:pending.request, status:"awaiting-approval"}}/><p>{approvingNote ? "Approval saves this note on this device." : approvingReal ? "Approval runs this action on your computer." : "Approval runs a simulation."}</p><div className="vs-actions"><button className="vs-primary" disabled={busy} onClick={() => void perform(() => api.approveTool(pending.id, true), pending.request.tool, pending.request.input)}>{approvingNote ? "Approve and save note" : approvingReal ? "Approve and run" : "Approve simulation"}</button><button className="vs-secondary" disabled={busy} onClick={() => void perform(() => api.approveTool(pending.id, false), pending.request.tool, pending.request.input)}>Decline</button></div></section>}
     {pending && engineMounted && pending.id !== approvalId && <p className="vs-notice">An engine request is awaiting approval. Review it in Commands.</p>}
     {error && <p className="vs-error" role="alert">{error}</p>}
     {result && <section className="vs-tool-result" aria-label="Latest tool input and output"><h3>{names[result.tool]} · latest result</h3><div className="vs-result-columns"><div><h4>Input</h4><pre>{JSON.stringify(result.input, null, 2)}</pre></div><div><h4>Output</h4><pre role="status">{JSON.stringify(result.output, null, 2)}</pre></div></div></section>}

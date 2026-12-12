@@ -1,4 +1,4 @@
-import type { AppState, PendingApproval, RunResponse, StateSnapshot, ToolInput } from "../../api";
+import type { AppState, FileMatch, PendingApproval, RunResponse, StateSnapshot, ToolInput } from "../../api";
 import { parseIntent } from "./parser.ts";
 import { validateRequest } from "./understanding.ts";
 
@@ -14,8 +14,10 @@ export interface PlanStep {
   request: ToolInput;
   status: "pending" | "running" | "awaiting-approval" | "simulated" | "executed" | "denied" | "cancelled" | "error";
   result?: string;
+  files?: FileMatch[];
 }
 export interface Plan {
+  revision: number;
   transcript: string;
   status: PlanStatus;
   steps: PlanStep[];
@@ -32,6 +34,7 @@ export class IntentEngine {
   private stopRequested = false;
   private cancelRequested = false;
   private sequence = 0;
+  private revision = 0;
   constructor(client: EngineClient) { this.client = client; }
   getSnapshot = (): EngineView => this.view;
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -55,7 +58,7 @@ export class IntentEngine {
   private recover(snapshot: StateSnapshot): boolean {
     if (!snapshot.pending_approval) return false;
     const approval = snapshot.pending_approval;
-    this.update({ plan: { transcript: approval.intent, status: "awaiting-approval", approval,
+    this.update({ plan: { revision: ++this.revision, transcript: approval.intent, status: "awaiting-approval", approval,
       steps: [{ instruction: approval.intent, request: approval.request, status: "awaiting-approval" }] },
       notice: "A request is still awaiting approval in the desktop core. Review or cancel it before starting another plan." });
     this.audit("Recovered the core's pending approval. No action was replayed.");
@@ -88,10 +91,26 @@ export class IntentEngine {
     if (!parsed.supported) { this.update({ notice: parsed.message }); this.audit(`Instruction not accepted: ${parsed.message}`); return false; }
     this.stopRequested = false;
     this.update({ notice: "Review the steps, then run the plan.",
-      plan: { transcript: parsed.transcript, status: "ready", approval: null,
+      plan: { revision: ++this.revision, transcript: parsed.transcript, status: "ready", approval: null,
         steps: parsed.actions.map(action => ({ ...action, status: "pending" })) } });
     this.audit(`Planned ${parsed.actions.length} step(s). Nothing has run.`);
     return true;
+  };
+  // Only unsubmitted drafts can change. A second window cannot revise a stale or pending approval.
+  revise = (revision: number, index: number, request: ToolInput): boolean => {
+    const { plan, busy } = this.view;
+    const step = plan?.steps[index];
+    if (busy || !plan || plan.revision !== revision || plan.status !== "ready" || plan.approval
+      || !step || step.status !== "pending" || step.request.tool !== request?.tool
+      || !["create_note", "draft_message", "calendar_event"].includes(request.tool)
+      || !request.input || validateRequest(request)) return false;
+    const steps = plan.steps.map((item, i) => i === index ? { ...item, request: structuredClone(request) } : item);
+    this.plan({ revision: ++this.revision, steps });
+    this.audit("Draft updated. No action was run.");
+    return true;
+  };
+  dismiss = (): void => {
+    if (this.view.plan?.status === "completed" && !this.view.busy) this.update({ plan: null, notice: "" });
   };
   /** Session control phrases work while an earlier request is awaiting approval. */
   handleListeningTurn = async (utterance: string): Promise<void> => {
@@ -173,7 +192,7 @@ export class IntentEngine {
       || response.output.executed !== (expected === "executed") || response.output.tool !== tool) {
       throw new Error("Unexpected execution response; inspect desktop activity before taking another action");
     }
-    this.step(index, { status: expected, result: response.output.message });
+    this.step(index, { status: expected, result: response.output.message, files: response.output.files });
     this.plan({ approval: null });
     this.audit(`${tool}: ${expected}. ${response.output.message}`);
     return true;

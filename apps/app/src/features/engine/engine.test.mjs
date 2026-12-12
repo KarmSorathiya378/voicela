@@ -356,3 +356,51 @@ test('dictation keeps sequencing words and tool names as literal content', () =>
   assert.equal(parseIntent('Open Calendar').actions[0].request.input.app, 'Calendar');
   assert.equal(parseIntent('Find event notes').actions[0].request.input.query, 'event notes');
 });
+
+test('editing a draft stages a new revision and approvals stay bound to the reviewed content', async () => {
+  const { engine, calls } = fixture();
+  engine.submitTranscript('Create note Trip: Pack my camera');
+  const original = engine.getSnapshot().plan;
+  const request = { tool: 'create_note', input: { title: 'Trip', body: 'Pack my camera and charger' } };
+  assert.equal(engine.revise(original.revision, 0, { tool: 'open_app', input: { app: 'Calculator' } }), false);
+  assert.equal(engine.revise(original.revision, 0, { ...request, input: { title: '', body: 'Text' } }), false);
+  assert.ok(engine.revise(original.revision, 0, request));
+  const revised = engine.getSnapshot().plan;
+  assert.equal(engine.revise(original.revision, 0, original.steps[0].request), false);
+  assert.notEqual(original.revision, revised.revision);
+  assert.deepEqual(calls, []);
+  await engine.run();
+  assert.deepEqual(engine.getSnapshot().plan.approval.request, request);
+  assert.equal(engine.revise(revised.revision, 0, original.steps[0].request), false);
+  engine.dismiss();
+  assert.equal(engine.getSnapshot().plan.status, 'awaiting-approval');
+  await engine.approve();
+  assert.equal(engine.getSnapshot().plan.status, 'completed');
+  engine.dismiss();
+  assert.equal(engine.getSnapshot().plan, null);
+  assert.equal(calls.filter(([name]) => name === 'approval').length, 1);
+});
+
+test('draft changes do not affect other steps or allow an invalid calendar range', () => {
+  const { engine } = fixture();
+  engine.submitTranscript(intentExamples[3] + ' then ' + intentExamples[5]);
+  const {revision,steps} = engine.getSnapshot().plan;
+  const event = steps[1].request;
+  assert.equal(engine.revise(revision, 1, { ...event, input: {...event.input,end:event.input.start} }), false);
+  assert.ok(engine.revise(revision, 0, {tool: 'draft_message', input: {recipient:'Sam',body:'See you at five'}}));
+  assert.deepEqual(engine.getSnapshot().plan.steps[1],steps[1]);
+});
+
+test('a completed file step keeps display metadata separate from executable input', async () => {
+  const { client,engine } = fixture();
+  const files=[{path:'C:\\Documents\\invoice.txt', bytes:12, modified_ms:0}];
+  client.runTool = async request => {
+    const result = executed(request);
+    result.output.files = files;
+    return result;
+  };
+  await engine.executeSpoken('find invoice');
+  const step = engine.getSnapshot().plan.steps[0];
+  assert.deepEqual(step.files,files);
+  assert.deepEqual(step.request.input,{ query:'invoice' });
+});

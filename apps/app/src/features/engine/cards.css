@@ -1,0 +1,298 @@
+.action-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 12px 0;
+}
+.action-card {
+  overflow: hidden;
+  background: var(--card);
+  color: var(--ink);
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 2px 6px #05182b09,
+    0 6px 20px #05182b07;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  animation: card-in 280ms cubic-bezier(0.18, 0.82, 0.24, 1) both;
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+    filter: blur(3px);
+  }
+}
+.action-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px 9px 14px;
+  background: var(--hover);
+  border-bottom: 1px solid var(--line);
+  min-height: 42px;
+}
+.action-head strong {
+  flex: 1;
+  font-size: 13.5px;
+  white-space: pre-wrap;
+}
+.action-type {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 490;
+}
+.action-check {
+  color: #17aa7e;
+  width: 16px;
+  stroke-width: 2.5;
+  animation: card-in 0.25s ease-out;
+}
+.tool-tile {
+  display: grid;
+  place-items: center;
+  color: white;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  border-radius: 5px;
+  background: linear-gradient(150deg, #64ccff, #1773f5 70%, #5467f6);
+  box-shadow:
+    inset 0 1px 1px #fff9,
+    0 2px 4px #0001;
+}
+[data-tool="create_note"] .tool-tile {
+  background: linear-gradient(155deg, #ffdf77, #f39917 75%);
+}
+[data-tool="draft_message"] .tool-tile {
+  background: linear-gradient(155deg, #53dbbc, #009d83 75%);
+}
+[data-tool="calendar_event"] .tool-tile {
+  background: linear-gradient(155deg, #ff9a94, #ee495c 75%);
+}
+[data-tool="control_app"] .tool-tile {
+  background: linear-gradient(155deg, #ba98ff, #7745f3 75%);
+}
+.action-card .tool-tile svg,
+.action-card button svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.2;
+}
+.action-card .action-head button,
+.action-card .copy-action button,
+.card-controls button {
+  background: var(--hover);
+  box-shadow: none;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  height: 24px;
+  width: 24px;
+  border-radius: 50%;
+  flex: none;
+}
+.action-card .action-head button:hover,
+.card-controls button:hover {
+  background: var(--line);
+}
+.action-target,
+.event-times {
+  padding: 13px 15px;
+  white-space: pre-wrap;
+}
+.action-target strong {
+  font-weight: 550;
+  color: var(--muted);
+}
+.draft-paper {
+  margin: 11px;
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  min-height: 62px;
+  padding: 9px 8px 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+.draft-paper > div {
+  align-self: flex-start;
+  flex: 1;
+}
+.copy-action {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 40%;
+}
+.action-card .copy-action button {
+  border-radius: 7px;
+  color: white;
+  background: #00896c;
+  height: 27px;
+  width: 27px;
+}
+.action-card .copy-action button:hover,
+.card-controls button.card-primary:hover {
+  background: #009576;
+}
+.event-times {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 18px;
+  font-variant-numeric: tabular-nums;
+}
+.event-times span {
+  color: var(--muted);
+}
+.action-caption,
+.action-result {
+  padding: 0 15px 12px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+.action-caption strong {
+  color: var(--ink);
+  display: block;
+}
+.action-result {
+  max-height: 200px;
+  overflow: auto;
+  animation: card-in 0.2s ease;
+}
+.card-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.card-controls span {
+  color: var(--muted);
+  font-size: 11.5px;
+  margin-right: 6px;
+}
+.card-controls button {
+  width: auto;
+  padding: 0 13px;
+  height: 32px;
+  font-size: 12px;
+  font-weight: 550;
+  border-radius: 16px;
+}
+.card-controls button:first-child {
+  margin-right: auto;
+}
+.card-controls button.card-primary {
+  background: #007f68;
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #ffffff3d,
+    0 2px 5px #011e221a;
+}
+.action-card .card-editor {
+  padding: 12px;
+  display: grid;
+  gap: 11px;
+}
+.action-card .card-editor label {
+  display: grid;
+  gap: 4px;
+  text-transform: capitalize;
+  font-size: 12px;
+  margin: 0;
+  color: var(--muted);
+}
+.action-card .card-editor :is(input, textarea) {
+  max-width: none;
+  width: 100%;
+  color: var(--ink);
+  padding: 8px 10px;
+  min-height: 0;
+  font-size: 13px;
+  text-transform: none;
+}
+.file-grid {
+  max-height: 225px;
+  overflow: auto;
+  padding: 0 5px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.file-grid .file-columns,
+.file-grid .file-row button:not(.copy-action button) {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 55px 75px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 5px;
+  padding: 5px 8px;
+  margin: 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 440;
+  color: var(--muted);
+  text-align: right;
+  box-shadow: none;
+  background: none;
+}
+.file-grid .file-columns {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  z-index: 1;
+  padding-top: 8px;
+  font-weight: 560;
+}
+.file-grid :is(button, .file-columns) > span:first-child {
+  display: flex;
+  gap: 7px;
+  text-align: left;
+  align-items: center;
+  overflow: hidden;
+}
+.file-grid .file-columns > span:first-child {
+  padding-left: 21px;
+}
+.file-row bdi {
+  color: var(--ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.file-row:nth-child(odd),
+.file-row:hover {
+  background: var(--hover);
+  border-radius: 5px;
+}
+.file-grid .file-row button svg {
+  width: 14px;
+  height: 15px;
+  color: #91baf2;
+}
+.file-path {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 9px;
+}
+.file-path bdi {
+  white-space: normal;
+}
+.action-card .scan-details {
+  padding: 8px 14px;
+  color: var(--muted);
+  font-size: 11.5px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}

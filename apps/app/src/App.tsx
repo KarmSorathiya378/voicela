@@ -198,7 +198,10 @@ function MainWorkspace() {
     if (capturing(s)) return;
     engine.controller.submitTranscript(text);
   }
-  function dispatch({ action, value }: Command) {
+  function dispatch(command: Command) {
+    const { action } = command;
+    const value = "value" in command ? command.value : undefined;
+    if ("revision" in command && command.revision !== engine.plan?.revision) return;
     if (action === "hide") {
       setPanel(false);
       return;
@@ -239,10 +242,19 @@ function MainWorkspace() {
         if (value && engine.plan?.approval?.id === value) void engine.controller.approve();
         break;
       case "cancel":
-        if (value && value === engine.plan?.transcript) void engine.controller.cancel();
+        void engine.controller.cancel();
+        break;
+      case "pause":
+        engine.controller.stop();
+        break;
+      case "dismiss":
+        engine.controller.dismiss();
+        break;
+      case "revise":
+        engine.controller.revise(command.revision, command.index, command.request);
         break;
       case "run":
-        if (native && value && value === engine.plan?.transcript) void engine.controller.run();
+        if (native) void engine.controller.run();
         break;
     }
   }
@@ -253,6 +265,8 @@ function MainWorkspace() {
     text: welcome ? "" : s.interim || s.text,
     message: welcome ? "" : error || (!s.dictation && engine.notice) || s.message,
     plan: welcome ? null : engine.plan,
+    level: s.level,
+    shortcut: s.shortcutMessage.startsWith("Hold"),
     busy: engine.busy,
     blocked: welcome || !privacy.ready,
   };
@@ -322,6 +336,7 @@ function MainWorkspace() {
       <div hidden={!commanding}>
         <EnginePanel
           engine={engine}
+          dispatch={dispatch}
           fill={(text) => {
             s.replaceText(text);
             document.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
