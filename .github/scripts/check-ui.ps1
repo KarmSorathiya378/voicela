@@ -35,14 +35,17 @@ function Find-Item([string]$name) {
 function Press-Button([string]$name) {
   Write-Host "Activating $name"
   $item = Find-Item $name
-  $pattern = $item.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-  $pattern.Invoke()
+  $item.SetFocus()
+  Start-Sleep -Milliseconds 200
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Start-Sleep -Milliseconds 600
 }
 function Enter-Request([string]$request) {
   $item = Find-Item 'Panel request'
   $item.SetFocus()
+  Start-Sleep -Milliseconds 250
   [System.Windows.Forms.SendKeys]::SendWait($request)
+  Start-Sleep -Milliseconds 300
   [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
   Start-Sleep -Milliseconds 600
 }
@@ -50,7 +53,9 @@ try {
   Start-Sleep -Seconds 2
   Save-View 'setup'
   Press-Button 'Continue'
+  [void](Find-Item 'Choose your language')
   Press-Button 'Continue'
+  [void](Find-Item 'What can I help with?')
   foreach ($tool in 'File search','Notes') {
     $item = Find-Item $tool
     $toggle = $null
@@ -63,11 +68,14 @@ try {
     Start-Sleep -Milliseconds 400
   }
   Press-Button 'Continue'
+  [void](Find-Item 'Try your voice')
   Press-Button 'Finish setup'
   Save-View 'dashboard'
   Press-Button 'Open panel'
+  Start-Sleep -Seconds 1
   $condition = $prop::new($root::ProcessIdProperty,$AppProcess)
   $windows = $root::RootElement.FindAll($scope::Children,$condition)
+  Write-Host (($windows | ForEach-Object { $_.Current.Name }) -join ', ')
   $window = $windows | Where-Object { $_.Current.Name -eq 'Voicela voice panel' } | Select-Object -First 1
   if (!$window) { throw 'Panel did not open' }
   Enter-Request 'Create note Trip: Pack my camera'
