@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   installer:
@@ -67,14 +68,6 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked
       - name: Transcribe a synthesized audio sample with Whisper
         run: cargo test --manifest-path src-tauri/Cargo.toml --release --locked windows_whisper_recognizes_audio_sample -- --ignored
-      - name: Exercise setup, floating panel, approvals, file search and history
-        timeout-minutes: 5
-        run: ./scripts/check-installed-ui.ps1
-      - name: Save Windows UI test screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Voicela-Windows-UI
-          path: ${{ runner.temp }}/ui-checks/*.png
-          if-no-files-found: ignore
-          retention-days: 14
+  installed-ui:
+    needs: installer
+    uses: ./.github/workflows/windows-ui.yml

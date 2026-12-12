@@ -68,12 +68,74 @@ pub fn set_startup(enabled: bool) -> Result<(), String> {
         Err("Startup requires Windows".into())
     }
 }
+// WebView2's CSS backdrop filter only sees web content. Give the native
+// backdrop the same flared shoulders and rounded bottom as the web panel.
+#[cfg(windows)]
+fn panel_backdrop(panel: &tauri::WebviewWindow) -> tauri::Result<()> {
+    use std::sync::Mutex;
+    use tauri::window::{Color, Effect, EffectsBuilder};
+    use windows::Win32::{
+        Foundation::{HWND, POINT},
+        Graphics::Gdi::{CreatePolygonRgn, DeleteObject, SetWindowRgn, WINDING},
+    };
+
+    let handle = panel.hwnd()?.0 as usize;
+    let last = Mutex::new(None);
+    let clip = move |size: tauri::PhysicalSize<u32>| {
+        if size.width == 0 || size.height == 0 {
+            return;
+        }
+        // SetWindowRgn can itself send window-position notifications.
+        if last.lock().unwrap().replace(size) == Some(size) {
+            return;
+        }
+        let scale = f64::from(size.width) / 420.0;
+        let height = f64::from(size.height) / scale - 2.0;
+        let radius = 26.0_f64.min((height - 16.0).max(0.0));
+        let mut points = Vec::with_capacity(52);
+        let mut arc = |x: f64, y: f64, r: f64, start: f64, direction: f64| {
+            for i in 0..=12 {
+                let theta = (start + direction * f64::from(i) / 12.0) * std::f64::consts::FRAC_PI_2;
+                points.push(POINT {
+                    x: ((x + r * theta.cos()) * scale).round() as i32,
+                    y: ((y + r * theta.sin()) * scale).round() as i32,
+                });
+            }
+        };
+        arc(420.0, 16.0, 16.0, -1.0, -1.0);
+        arc(404.0 - radius, height - radius, radius, 0.0, 1.0);
+        arc(16.0 + radius, height - radius, radius, 1.0, 1.0);
+        arc(0.0, 16.0, 16.0, 0.0, -1.0);
+        // SAFETY: the window owns this callback and the region after a successful
+        // assignment. On failure we retain ownership and release the GDI object.
+        unsafe {
+            let region = CreatePolygonRgn(&points, WINDING);
+            if !region.is_invalid() && SetWindowRgn(HWND(handle as _), Some(region), true) == 0 {
+                let _ = DeleteObject(region.into());
+            }
+        }
+    };
+    clip(panel.inner_size()?);
+    panel.on_window_event(move |event| {
+        if let tauri::WindowEvent::Resized(size) = event {
+            clip(*size);
+        }
+    });
+    // The panel also has a high-contrast CSS fallback for reduced transparency.
+    panel.set_effects(
+        EffectsBuilder::new()
+            .effect(Effect::Acrylic)
+            .color(Color(25, 28, 36, 155))
+            .build(),
+    )
+}
+
 pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     use tauri::{
         menu::{Menu, MenuItem},
         tray::TrayIconBuilder,
     };
-    tauri::WebviewWindowBuilder::new(
+    let panel = tauri::WebviewWindowBuilder::new(
         app,
         "panel",
         tauri::WebviewUrl::App("index.html?panel".into()),
@@ -89,6 +151,10 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     .always_on_top(true)
     .visible(false)
     .build()?;
+    #[cfg(windows)]
+    if let Err(error) = panel_backdrop(&panel) {
+        eprintln!("Panel backdrop unavailable: {error}");
+    }
     let main = MenuItem::with_id(app, "workspace", "Open workspace", true, None::<&str>)?;
     let panel = MenuItem::with_id(app, "voice-panel", "Show voice panel", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause-voice", "Pause listening", true, None::<&str>)?;

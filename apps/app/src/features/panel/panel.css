@@ -42,7 +42,9 @@
     inset 0 -1px 1px #fff4;
 }
 .vp-panel .notch {
-  background: linear-gradient(#010102 34px, #060608fa 44%, #111218e8 79%, #242730db);
+  background:
+    radial-gradient(ellipse 90% 90px at 87% 104%, #bddbff1a, transparent),
+    linear-gradient(#010102 34px, #060608fc 44%, #16181efa 78%, #30333bf7);
 }
 .vp-panel:before,
 .vp-panel:after,
