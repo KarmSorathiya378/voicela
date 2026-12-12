@@ -104,7 +104,7 @@ pub fn local_drive_roots() -> Vec<PathBuf> {
     #[cfg(not(windows))]
     Vec::new()
 }
-pub fn find_files(query: &str) -> Result<String, String> {
+pub fn find_files(query: &str) -> Result<(String, Vec<crate::tools::FileMatch>), String> {
     let home = std::env::var_os("USERPROFILE").ok_or("Windows user folder is unavailable")?;
     let home = PathBuf::from(home);
     let mut roots = vec![
@@ -128,6 +128,7 @@ pub fn find_files(query: &str) -> Result<String, String> {
     let mut queue: std::collections::VecDeque<_> = roots.into_iter().map(|p| (p, 0)).collect();
     let mut visited = std::collections::HashSet::new();
     let mut found = Vec::new();
+    let mut files = Vec::new();
     let needle = query.to_lowercase();
     let mut checked = 0;
     let mut skipped = 0;
@@ -179,6 +180,17 @@ pub fn find_files(query: &str) -> Result<String, String> {
             {
                 let path = entry.path().display().to_string();
                 if !found.contains(&path) {
+                    let Ok(metadata) = entry.metadata() else {
+                        skipped += 1;
+                        continue;
+                    };
+                    files.push(crate::tools::FileMatch {
+                        path: path.clone(),
+                        bytes: metadata.len(),
+                        modified_ms: metadata.modified().ok()
+                            .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|duration| duration.as_millis() as u64),
+                    });
                     found.push(path);
                 }
             }
@@ -192,7 +204,7 @@ pub fn find_files(query: &str) -> Result<String, String> {
         || found.len() >= 100
         || checked > 50_000
         || started.elapsed().as_secs() >= 5;
-    Ok(format!(
+    let summary = format!(
         "Searched accessible local drives ({drive_names}), prioritizing your Desktop, Documents and Downloads. Read-only filename search, at most 8 folders deep, 50,000 entries, 100 results and 5 seconds. Unavailable folders: {skipped}. {}\n{}",
         if limited {
             "Scan limits reached: these results are incomplete."
@@ -204,7 +216,8 @@ pub fn find_files(query: &str) -> Result<String, String> {
         } else {
             found.join("\n")
         }
-    ))
+    );
+    Ok((summary, files))
 }
 
 #[cfg(test)]

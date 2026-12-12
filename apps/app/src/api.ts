@@ -20,7 +20,8 @@ export interface ToolDescriptor {
 }
 export interface PendingApproval { id: string; request: ToolInput; intent: string }
 export interface StateSnapshot { state: AppState; pending_approval: PendingApproval | null }
-export interface ToolOutput { tool: ToolName; status: "simulated" | "executed"; message: string; executed: boolean }
+export interface FileMatch { path: string; bytes: number; modified_ms: number | null }
+export interface ToolOutput { files?: FileMatch[]; tool: ToolName; status: "simulated" | "executed"; message: string; executed: boolean }
 export type RunResponse =
   | { status: "awaiting_approval"; approval: PendingApproval }
   | { status: "simulated" | "executed"; output: ToolOutput }

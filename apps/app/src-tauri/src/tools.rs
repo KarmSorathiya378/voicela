@@ -89,7 +89,16 @@ pub enum ExecutionStatus {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct FileMatch {
+    pub path: String,
+    pub bytes: u64,
+    pub modified_ms: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct ToolOutput {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<FileMatch>,
     pub tool: ToolName,
     pub status: ExecutionStatus,
     pub message: String,
@@ -134,6 +143,7 @@ impl Tool for SimulatedTool {
         }
         input.validate()?;
         Ok(ToolOutput {
+            files: Vec::new(),
             tool: self.name,
             status: ExecutionStatus::Simulated,
             executed: false,
@@ -170,6 +180,7 @@ impl Tool for CreateNoteTool {
         // The saved note is the execution record. One insert commits both together.
         log.append(ToolName::CreateNote, &content, ActivityStatus::Executed)?;
         Ok(ToolOutput {
+            files: Vec::new(),
             tool: ToolName::CreateNote,
             status: ExecutionStatus::Executed,
             executed: true,
@@ -200,10 +211,15 @@ impl Tool for WindowsTool {
             return Err("Tool input does not match adapter".into());
         }
         input.validate()?;
+        let mut files = Vec::new();
         let message = match input {
             ToolInput::OpenApp(value) => crate::platform::open_app(&value.app)?,
             ToolInput::BrowserSearch(value) => crate::platform::browser_search(&value.query)?,
-            ToolInput::FindFile(value) => crate::platform::find_files(&value.query)?,
+            ToolInput::FindFile(value) => {
+                let (summary, matches) = crate::platform::find_files(&value.query)?;
+                files = matches;
+                summary
+            }
             ToolInput::ControlApp(value) => {
                 crate::app_control::execute(&value.action, &value.target, &value.window)?
             }
@@ -224,6 +240,7 @@ impl Tool for WindowsTool {
             )
         })?;
         Ok(ToolOutput {
+            files,
             tool: self.name,
             status: ExecutionStatus::Executed,
             executed: true,
